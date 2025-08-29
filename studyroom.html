@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Focus Buddy — Virtual Study Room</title>
+<style>
+:root{--bg:#0f1724;--card:#0b1220;--muted:#94a3b8;--accent:#22c55e}
+*{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+body{margin:0;background:linear-gradient(180deg,#071023 0%,var(--bg) 100%);color:#e6eef8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.app{width:980px;max-width:100%;display:grid;grid-template-columns:1fr 320px;gap:18px}
+.card{background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.04);padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+.header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#164e63,#0ea5a9);display:grid;place-items:center;font-weight:700;color:white}
+.h1{font-size:18px;font-weight:600}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.input,button,select,textarea{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 10px;border-radius:8px;color:inherit;font-size:14px}
+.input::placeholder{color:var(--muted)}
+.btn{background:var(--accent);border:none;color:#05201a;padding:8px 12px;cursor:pointer}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+.timer{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;font-size:36px;letter-spacing:1px}
+.small{font-size:13px;color:var(--muted)}
+.room-info{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.status-list{max-height:260px;overflow:auto;margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.status{background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.02)}
+.leader{display:flex;flex-direction:column;gap:8px}
+.lb-item{display:flex;justify-content:space-between;padding:8px;border-radius:8px;background:rgba(0,0,0,0.18)}
+.footer{font-size:12px;color:var(--muted);margin-top:12px;text-align:center}
+@media(max-width:880px){.app{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card">
+    <div class="header">
+      <div class="logo">FB</div>
+      <div>
+        <div class="h1">Focus Buddy</div>
+        <div class="small">Virtual study rooms • Pomodoro • Quick check-ins</div>
+      </div>
+    </div>
+
+    <!-- Room -->
+    <div>
+      <div class="small">Room name</div>
+      <div class="controls" style="margin-top:6px">
+        <input id="roomName" class="input" placeholder="e.g., DataSci-101" />
+        <input id="userName" class="input" placeholder="Your name" style="width:160px"/>
+        <button id="joinBtn" class="btn">Create / Join</button>
+      </div>
+      <div id="roomBanner" class="small" style="margin-top:10px;display:none">
+        Joined <b id="roomLabel"></b> as <b id="userLabel"></b>
+      </div>
+    </div>
+
+    <hr style="border:none;height:1px;margin:12px 0;background:rgba(255,255,255,0.03)"/>
+
+    <!-- Timer -->
+    <div style="display:flex;gap:12px;align-items:center;justify-content:space-between">
+      <div>
+        <div class="small">Pomodoro</div>
+        <div class="timer" id="timer">25:00</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" id="startBtn">Start</button>
+          <button class="btn ghost" id="pauseBtn">Pause</button>
+          <button class="btn ghost" id="resetBtn">Reset</button>
+          <select id="preset" class="input" style="width:120px">
+            <option value="25">Work 25 / Break 5</option>
+            <option value="50">Work 50 / Break 10</option>
+            <option value="15">Focus 15 / Break 3</option>
+          </select>
+        </div>
+      </div>
+      <div style="width:220px">
+        <div class="small">Now</div>
+        <div id="nowCard" class="status" style="min-height:84px;display:flex;align-items:center;justify-content:center">Not in session</div>
+      </div>
+    </div>
+
+    <hr style="border:none;height:1px;margin:12px 0;background:rgba(255,255,255,0.03)"/>
+
+    <!-- Check-in -->
+    <div>
+      <div class="small">Quick check-in</div>
+      <div class="controls" style="margin-top:8px">
+        <input id="checkInput" class="input" placeholder="e.g., Studying SQL now 📘" style="flex:1"/>
+        <button id="checkBtn" class="btn">Check-in</button>
+      </div>
+      <div class="status-list" id="checks"></div>
+    </div>
+
+    <div class="footer">Local demo — share file for casual collaboration. Leaderboard persisted per room.</div>
+  </div>
+
+  <!-- Right column -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div class="small">Participants</div>
+        <div id="participants" class="small" style="margin-top:6px;color:var(--muted)">No one yet</div>
+      </div>
+      <div>
+        <div class="small">Leaderboard</div>
+        <div id="leaderboard" class="leader" style="margin-top:6px"></div>
+      </div>
+    </div>
+
+    <hr style="border:none;height:1px;margin:12px 0;background:rgba(255,255,255,0.03)"/>
+
+    <div>
+      <div class="small">Room activity (latest)</div>
+      <div id="activity" class="status-list" style="margin-top:8px"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Minimal JS: local room state + timer + checks + tiny leaderboard persisted in localStorage */
+const roomNameEl = document.getElementById('roomName'),
+      userNameEl = document.getElementById('userName'),
+      joinBtn = document.getElementById('joinBtn'),
+      roomBanner = document.getElementById('roomBanner'),
+      roomLabel = document.getElementById('roomLabel'),
+      userLabel = document.getElementById('userLabel'),
+      startBtn = document.getElementById('startBtn'),
+      pauseBtn = document.getElementById('pauseBtn'),
+      resetBtn = document.getElementById('resetBtn'),
+      timerEl = document.getElementById('timer'),
+      presetEl = document.getElementById('preset'),
+      nowCard = document.getElementById('nowCard'),
+      checkInput = document.getElementById('checkInput'),
+      checkBtn = document.getElementById('checkBtn'),
+      checksEl = document.getElementById('checks'),
+      participantsEl = document.getElementById('participants'),
+      leaderboardEl = document.getElementById('leaderboard'),
+      activityEl = document.getElementById('activity');
+
+let room=null,user=null,workSec=25*60,remaining=25*60,intervalId=null,onBreak=false,breakSec=5*60;
+
+function key(room){ return 'fb:'+room }
+function loadState(){ if(!room) return {checks:[],scores:{},parts:[]}; try{return JSON.parse(localStorage.getItem(key(room)))||{checks:[],scores:{},parts:[]}}catch{return {checks:[],scores:{},parts:[]}} }
+function saveState(s){ localStorage.setItem(key(room),JSON.stringify(s)) }
+
+joinBtn.onclick = ()=>{
+  const rn = roomNameEl.value.trim(), un = userNameEl.value.trim()||'Guest';
+  if(!rn){ alert('Enter a room name'); return }
+  room=rn; user=un;
+  roomLabel.textContent=room; userLabel.textContent=user; roomBanner.style.display='block';
+  // update participants
+  const state = loadState();
+  if(!state.parts.includes(user)) state.parts.push(user);
+  saveState(state);
+  renderAll();
+}
+
+function renderAll(){
+  if(!room){ participantsEl.textContent='No one yet'; return }
+  const s = loadState();
+  participantsEl.innerHTML = s.parts.map(p=>`<div style="margin:6px 0">${p}</div>`).join('') || '<span class="small">No one yet</span>';
+  checksEl.innerHTML = s.checks.slice().reverse().map(c=>`<div class="status"><b>${c.user}</b> · <span class="small">${new Date(c.t).toLocaleTimeString()}</span><div style="margin-top:6px">${escapeHtml(c.text)}</div></div>`).join('');
+  activityEl.innerHTML = s.checks.slice().reverse().slice(0,6).map(c=>`<div class="status"><b>${c.user}</b> · ${escapeHtml(c.text)}</div>`).join('');
+  // leaderboard from scores
+  const scores = s.scores||{};
+  const entries = Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+  leaderboardEl.innerHTML = entries.length? entries.map(e=>`<div class="lb-item"><div>${escapeHtml(e[0])}</div><div>${e[1]}</div></div>`).join('') : '<div class="small" style="color:var(--muted)">No check-ins yet</div>';
+}
+
+checkBtn.onclick = ()=>{
+  if(!room || !user){ alert('Join a room first'); return }
+  const text = checkInput.value.trim(); if(!text) return;
+  const s = loadState();
+  const entry = {user, text, t: Date.now()};
+  s.checks.push(entry);
+  s.scores = s.scores || {};
+  s.scores[user] = (s.scores[user]||0) + 1;
+  if(!s.parts.includes(user)) s.parts.push(user);
+  saveState(s);
+  checkInput.value=''; renderAll();
+}
+
+// Timer logic
+function setPreset(v){ workSec = v*60; remaining = workSec; breakSec = Math.round(v*60/5); updateTimer() }
+presetEl.onchange = ()=> setPreset(Number(presetEl.value));
+setPreset(25);
+
+function updateTimer(){
+  const m = Math.floor(remaining/60).toString().padStart(2,'0');
+  const s = (remaining%60).toString().padStart(2,'0');
+  timerEl.textContent = `${m}:${s}`;
+  nowCard.textContent = onBreak ? 'Break — relax' : 'Focus — keep going';
+}
+
+startBtn.onclick = ()=>{
+  if(intervalId) return;
+  intervalId = setInterval(()=> {
+    if(remaining>0){ remaining--; updateTimer() }
+    else {
+      // switch
+      onBreak = !onBreak;
+      remaining = onBreak ? breakSec : workSec;
+      // subtle visual ping
+      nowCard.style.transform = 'scale(1.02)';
+      setTimeout(()=> nowCard.style.transform='none',120);
+      // auto log a tiny activity if user in room
+      if(room && user){
+        const s = loadState();
+        const note = onBreak? 'Took a break 🌿' : 'Back to focus 🔁';
+        s.checks.push({user, text: note, t: Date.now()});
+        s.scores = s.scores || {}; // do not increment score for auto notes
+        saveState(s);
+        renderAll();
+      }
+    }
+  },1000);
+}
+
+pauseBtn.onclick = ()=>{ clearInterval(intervalId); intervalId=null }
+resetBtn.onclick = ()=>{ clearInterval(intervalId); intervalId=null; onBreak=false; remaining = workSec; updateTimer() }
+
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]) }
+
+// render loop (simple)
+setInterval(renderAll, 800);
+renderAll();
+</script>
+</body>
+</html>
